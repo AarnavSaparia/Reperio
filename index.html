@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reperio |  All Bookmarks</title>
+<meta name="description" content="Reperio - every link, remembered. A bookmark archive that finds things by meaning.">
+<meta name="theme-color" content="#0a0a0b">
+<meta property="og:title" content="Reperio |  All Bookmarks">
+<meta property="og:description" content="Every link, remembered.">
+<meta property="og:image" content="reperio-social.png">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-light.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Azeret+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Reperio home"><span class="mark" aria-hidden="true"></span><b>Reperio</b></a>
+  <div class="search">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="search" type="search" autocomplete="off" placeholder="Search bookmarks, or just describe it&hellip;" aria-label="Search bookmarks">
+    <span class="aistat" aria-hidden="true"></span>
+    <button class="clear" type="button" data-act="clearSearch" aria-label="Clear search">&times;</button>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" data-act="import" aria-label="Import bookmarks"><span aria-hidden="true">↓</span><span class="label">Import</span></button>
+    <button class="btn primary" data-act="add" aria-label="Add bookmark"><span aria-hidden="true">+</span><span class="label">Add bookmark</span></button>
+    <div class="avatar" aria-hidden="true"></div>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="side glass" id="side" aria-label="Views and categories"></aside>
+  <main class="content">
+    <div class="bar">
+      <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div id="list" class="grid" aria-live="polite"></div>
+  </main>
+</div>
+
+<aside class="drawer glass" id="drawer" aria-label="Bookmark details"></aside>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+
+<dialog id="importDialog">
+  <div class="modal glass imp">
+    <div class="mlabel">Import bookmarks</div>
+    <p class="imphelp">Pick the HTML file Chrome exported (Bookmarks manager &rarr; &#8942; &rarr; Export bookmarks), or paste links one per line. Nothing is added until you press the button.</p>
+    <label class="impfile"><input type="file" id="impFile" accept=".html,.htm,.txt"><span>Choose file</span></label>
+    <textarea id="impText" placeholder="https://example.com/page&#10;Another title — https://example.org"></textarea>
+    <div class="impstats" id="impStats"></div>
+    <div class="implist" id="impList"></div>
+    <div class="mfoot">
+      <button class="btn ghost" type="button" id="impClose">Cancel</button>
+      <button class="btn primary" type="button" id="impGo" disabled>Add 0 bookmarks</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="addDialog">
+  <div class="modal glass">
+    <div class="mlabel">New bookmark</div>
+    <form id="addForm">
+      <div class="field">
+        <input id="addUrl" type="text" inputmode="url" placeholder="Paste a link&hellip;" autocomplete="off" aria-label="Bookmark URL">
+      </div>
+      <div class="field">
+        <input id="addTitle" type="text" placeholder="Title (optional)" autocomplete="off" aria-label="Bookmark title">
+      </div>
+      <div class="suggest" id="addPreview" style="display:none"></div>
+      <div class="mfoot">
+        <button class="btn ghost" type="button" id="doCancel">Cancel</button>
+        <button class="btn primary" type="submit" id="doSave">Confirm &amp; save</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/ai.js" defer></script>
+<script src="assets/js/app.js" defer></script>
+</body>
+</html>

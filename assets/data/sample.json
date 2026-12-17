@@ -1,0 +1,238 @@
+[
+  {
+    "id": "b1",
+    "title": "RBI KYC Master Direction",
+    "url": "https://www.rbi.org.in/master-direction/kyc",
+    "domain": "rbi.org.in",
+    "description": "Master direction on know your customer norms, periodic updation and re-kyc timelines.",
+    "category": "Finance",
+    "tags": [
+      "kyc",
+      "rbi",
+      "compliance"
+    ],
+    "addedAt": "2026-12-15T09:20:00Z",
+    "visits": 4,
+    "notes": "Section 38 - periodic updation timelines.",
+    "favorite": true
+  },
+  {
+    "id": "b2",
+    "title": "Zerodha Varsity - Fixed Income",
+    "url": "https://zerodha.com/varsity/chapter/fixed-income/",
+    "domain": "zerodha.com",
+    "description": "How fixed deposits, bonds and debt funds work, explained for beginners.",
+    "category": "Learning",
+    "tags": [
+      "fd",
+      "investing",
+      "basics"
+    ],
+    "addedAt": "2026-12-13T18:02:00Z",
+    "visits": 2,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b3",
+    "title": "SIP Calculator - Groww",
+    "url": "https://groww.in/calculators/sip-calculator",
+    "domain": "groww.in",
+    "description": "Systematic investment plan calculator with yearly breakdown and corpus estimate.",
+    "category": "Tools",
+    "tags": [
+      "sip",
+      "tools",
+      "mutual funds"
+    ],
+    "addedAt": "2026-12-10T11:40:00Z",
+    "visits": 7,
+    "notes": "",
+    "favorite": true
+  },
+  {
+    "id": "b4",
+    "title": "NSE India - IPO Listings",
+    "url": "https://www.nseindia.com/market-data/all-upcoming-issues-ipo",
+    "domain": "nseindia.com",
+    "description": "Upcoming and open initial public offerings with issue price and subscription status.",
+    "category": "Finance",
+    "tags": [
+      "ipo",
+      "markets"
+    ],
+    "addedAt": "2026-12-09T08:15:00Z",
+    "visits": 1,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b5",
+    "title": "Income Tax e-Filing Portal",
+    "url": "https://www.incometax.gov.in/iec/foportal/",
+    "domain": "incometax.gov.in",
+    "description": "File returns, check refund status, link PAN and Aadhaar.",
+    "category": "Government",
+    "tags": [
+      "tax",
+      "gov",
+      "pan",
+      "aadhaar"
+    ],
+    "addedAt": "2026-12-07T16:30:00Z",
+    "visits": 5,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b6",
+    "title": "GST Return Filing Guide - ClearTax",
+    "url": "https://cleartax.in/s/gst-return-filing",
+    "domain": "cleartax.in",
+    "description": "Step by step guide to GSTR-1, GSTR-3B filing and due dates.",
+    "category": "Finance",
+    "tags": [
+      "gst",
+      "guide",
+      "tax"
+    ],
+    "addedAt": "2026-12-05T10:00:00Z",
+    "visits": 3,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b7",
+    "title": "Aadhaar Update Centre - UIDAI",
+    "url": "https://uidai.gov.in/my-aadhaar/update-aadhaar.html",
+    "domain": "uidai.gov.in",
+    "description": "Update address, mobile number and biometrics at an enrolment centre.",
+    "category": "Government",
+    "tags": [
+      "aadhaar",
+      "gov",
+      "identity"
+    ],
+    "addedAt": "2026-12-02T12:10:00Z",
+    "visits": 2,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b8",
+    "title": "FD Rates Comparison - BankBazaar",
+    "url": "https://www.bankbazaar.com/fixed-deposit-rate.html",
+    "domain": "bankbazaar.com",
+    "description": "Compare fixed deposit interest rates across banks and tenures.",
+    "category": "Finance",
+    "tags": [
+      "fd",
+      "rates",
+      "banking"
+    ],
+    "addedAt": "2026-11-28T14:45:00Z",
+    "visits": 6,
+    "notes": "",
+    "favorite": true
+  },
+  {
+    "id": "b9",
+    "title": "CIBIL Score Check",
+    "url": "https://www.cibil.com/freecibilscore",
+    "domain": "cibil.com",
+    "description": "Check credit score and read the report for errors.",
+    "category": "Finance",
+    "tags": [
+      "cibil",
+      "credit"
+    ],
+    "addedAt": "2026-11-20T09:00:00Z",
+    "visits": 1,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b10",
+    "title": "Video KYC - How it works",
+    "url": "https://www.hdfcbank.com/personal/resources/learning-centre/video-kyc",
+    "domain": "hdfcbank.com",
+    "description": "Identity verification over a video call for account opening and updates.",
+    "category": "Finance",
+    "tags": [
+      "kyc",
+      "banking"
+    ],
+    "addedAt": "2026-11-18T17:20:00Z",
+    "visits": 2,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b11",
+    "title": "SEBI Investor Education",
+    "url": "https://investor.sebi.gov.in/",
+    "domain": "investor.sebi.gov.in",
+    "description": "Official investor education and complaint redressal resources.",
+    "category": "Government",
+    "tags": [
+      "sebi",
+      "investing",
+      "gov"
+    ],
+    "addedAt": "2026-11-12T11:05:00Z",
+    "visits": 0,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b12",
+    "title": "Demat Account Opening Guide",
+    "url": "https://www.angelone.in/open-demat-account",
+    "domain": "angelone.in",
+    "description": "Documents needed and the steps to open a demat and trading account online.",
+    "category": "Finance",
+    "tags": [
+      "demat",
+      "investing",
+      "account"
+    ],
+    "addedAt": "2026-11-04T15:35:00Z",
+    "visits": 3,
+    "notes": "",
+    "favorite": false
+  },
+  {
+    "id": "b13",
+    "title": "MDN - CSS Grid Layout",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout",
+    "domain": "developer.mozilla.org",
+    "description": "Complete guide to grid containers, tracks and responsive layout.",
+    "category": "Learning",
+    "tags": [
+      "css",
+      "design",
+      "frontend"
+    ],
+    "addedAt": "2026-10-30T19:10:00Z",
+    "visits": 9,
+    "notes": "",
+    "favorite": true
+  },
+  {
+    "id": "b14",
+    "title": "Sarvam AI - Docs",
+    "url": "https://docs.sarvam.ai/",
+    "domain": "docs.sarvam.ai",
+    "description": "API reference for Indian language speech and text models.",
+    "category": "Tools",
+    "tags": [
+      "ai",
+      "api",
+      "docs"
+    ],
+    "addedAt": "2026-10-22T13:25:00Z",
+    "visits": 4,
+    "notes": "",
+    "favorite": false
+  }
+]

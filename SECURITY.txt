@@ -1,0 +1,47 @@
+REPERIO - security on Vercel
+============================
+
+ARCHITECTURE
+  browser  ->  /api/*  (Vercel serverless)  ->  Apps Script  ->  Google Sheet
+
+  The Apps Script URL and its token exist only in Vercel Environment Variables.
+  Neither is ever sent to the browser. The site talks to its own domain, so
+  there is no cross-origin call and no token in the JavaScript.
+
+VERCEL ENVIRONMENT VARIABLES  (Project > Settings > Environment Variables)
+  GAS_URL          https://script.google.com/macros/s/.../exec
+  REPERIO_TOKEN    the same string as the REPERIO_TOKEN Script Property
+  ALLOWED_HOST     optional, only if you also call the API from another host
+
+  Add them for Production, Preview and Development. Redeploy after changing.
+
+ROTATING THE TOKEN
+  1. Apps Script > Project Settings > Script properties > update REPERIO_TOKEN
+  2. Vercel > Environment Variables > update REPERIO_TOKEN
+  3. Redeploy. The old token stops working immediately.
+
+IF THE APPS SCRIPT URL LEAKS
+  It is now useless on its own: the script rejects writes without the token,
+  and the token is not in the browser. Still, rotate by archiving the
+  deployment in Apps Script and creating a new one, then update GAS_URL.
+
+WHAT VERCEL ADDS  (vercel.json)
+  Strict-Transport-Security        force HTTPS for two years
+  Content-Security-Policy          no inline scripts, no eval, no third-party JS
+  X-Frame-Options: DENY            cannot be framed
+  X-Content-Type-Options           no MIME sniffing
+  Referrer-Policy                  no path leakage to other sites
+  Permissions-Policy               camera, mic, location, payment, usb all off
+  Cross-Origin-Opener/Resource     same-origin isolation
+  sw.js and index.html             never cached, so updates land
+
+WHAT THE API ADDS  (api/)
+  origin check      requests whose Origin does not match the host are refused
+  rate limiting     30 writes and 240 reads per minute per IP
+  validation        http(s) URLs only, field lengths capped, <> stripped
+  no-store          API responses are never cached by a proxy
+
+WHAT THE SCRIPT ADDS
+  LockService       two writes cannot corrupt a row
+  duplicate check   same normalised URL is refused
+  60s cache         reads do not hammer the API
