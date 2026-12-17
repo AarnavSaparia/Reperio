@@ -3,7 +3,7 @@
   'use strict';
   var CONFIG = window.REPERIO_CONFIG || {apiBase:'', mode:'local'};
   var GAS = /script\.google\.com/.test(CONFIG.apiBase || '');
-  var state = {items:[], view:'all', cat:null, q:'', results:null};
+  var state = {items:[], view:'all', cat:null, folder:null, q:'', results:null};
 
   var $ = function(s,r){return (r||document).querySelector(s)};
   var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -35,6 +35,7 @@
     var pal=['#e8e3d9','#cfd3d8','#b9bec4','#dfe2e6','#c7ccd2','#d6d9dd'];return pal[h%pal.length];}
   function ago(iso){
     var d=new Date(iso), n=Date.now(), s=Math.max(1,(n-d.getTime())/1000);
+    if(s<60)return 'just now';
     if(s<3600)return Math.round(s/60)+'m ago';
     if(s<86400)return Math.round(s/3600)+'h ago';
     if(s<2592000)return Math.round(s/86400)+'d ago';
@@ -69,7 +70,7 @@
   }
   function normalise(b){
     b.domain=b.domain||domain(b.url);
-    b.tags=b.tags||[];b.category=b.category||'Unsorted';
+    b.tags=b.tags||[];b.category=b.category||'Unsorted';b.folder=b.folder||'';
     b.addedAt=b.addedAt||new Date().toISOString();
     b.visits=b.visits||0;
     return b;
@@ -174,6 +175,7 @@
     }
     else list=list.sort(function(a,b){return new Date(b.addedAt)-new Date(a.addedAt);});
     if(state.cat)list=list.filter(function(b){return b.category===state.cat;});
+    if(state.folder)list=list.filter(function(b){return (b.folder||'')===state.folder;});
     return list;
   }
 
@@ -183,7 +185,7 @@
       '<div class="fav" style="background:'+hue(b.title)+'">'+esc(letter(b.title))+'</div>'+
       '<div class="ttl">'+esc(b.title)+'</div>'+
       '<div class="dom">'+esc(b.domain)+'</div>'+
-      '<div class="foot"><div class="tags">'+tags+'</div><div class="when">'+esc(ago(b.addedAt))+'</div></div>'+
+      '<div class="foot"><div class="tags">'+(b.folder?'<span class="tag fold">'+esc(b.folder)+'</span>':'')+tags+'</div><div class="when">'+esc(ago(b.addedAt))+'</div></div>'+
       '</button>';
   }
   function rowHTML(r){
@@ -242,12 +244,29 @@
       navItem('fav','Favourites',fav)+
       navItem('untagged','Untagged',untag)+
       navItem('dups','Duplicates',dups)+
-      '</div><div class="seclabel">Categories</div><div class="nav">'+
+      '</div>'+folderNav()+'<div class="seclabel">Categories</div><div class="nav">'+
       Object.keys(state.items.reduce(function(a,b){a[b.category]=(a[b.category]||0)+1;return a;},{}))
         .sort().map(function(c){
           return '<a class="navitem" href="#" data-cat="'+esc(c)+'">'+esc(c)+
             '<span class="n">'+state.items.filter(function(b){return b.category===c;}).length+'</span></a>';
         }).join('')+'</div>';
+  }
+  function folderNav(){
+    var counts={},order=[];
+    state.items.forEach(function(b){
+      var f=(b.folder||'').trim();
+      if(!f)return;
+      if(!counts[f]){counts[f]=0;order.push(f);}
+      counts[f]++;
+    });
+    if(!order.length)return '';
+    order.sort(function(a,b){return counts[b]-counts[a];});
+    return '<div class="seclabel">Folders</div><div class="nav">'+
+      order.map(function(f){
+        return '<a class="navitem'+(state.folder===f?' on':'')+'" href="#" data-folder="'+esc(f)+'">'+
+          '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'+
+          '<span class="fname">'+esc(f)+'</span><span class="n">'+counts[f]+'</span></a>';
+      }).join('')+'</div>';
   }
   function countDups(){
     var seen={},n=0;
@@ -318,7 +337,7 @@
   }
   function save(){
     var title=($('#addTitle')&&$('#addTitle').value.trim())||current.title||domain(current.url);
-    var item={id:'b'+Date.now(),title:title,url:current.url,domain:domain(current.url),
+    var item={id:'b'+Date.now(),title:title,url:current.url,domain:domain(current.url),folder:current.folder||'',
       description:'',category:current.category,tags:current.tags.slice(),addedAt:new Date().toISOString(),
       visits:0,notes:'',favorite:false};
     state.items.unshift(item);
@@ -420,7 +439,11 @@
     if(t.classList.contains('navitem')&&t.dataset.cat!==undefined){
       state.cat=t.dataset.cat;state.results=null;render();renderChips();renderSide();return;
     }
-    if(t.dataset.view){state.view=t.dataset.view;state.cat=null;state.results=null;render();renderSide();return;}
+    if(t.dataset.folder!==undefined&&t.classList.contains('navitem')){
+      state.folder=(state.folder===t.dataset.folder)?null:t.dataset.folder;
+      state.cat=null;state.results=null;render();renderSide();return;
+    }
+    if(t.dataset.view){state.view=t.dataset.view;state.cat=null;state.folder=null;state.results=null;render();renderSide();return;}
     if(t.dataset.id){openDetail(t.dataset.id);return;}
     var act=t.dataset.act;
     if(act==='add'){openAdd();}
@@ -571,11 +594,13 @@
       var dup=seen[k]||null;
       if(!dup){
         var t=tagFromText(r.title+' '+r.url,r.folder);
-        rows.push({title:r.title||domain(r.url),url:r.url,domain:domain(r.url),
+        var fld=r.folder||'';
+        if(/^(bookmarks bar|other bookmarks|bookmarks)$/i.test(fld.trim()))fld='';
+        rows.push({title:r.title||domain(r.url),url:r.url,domain:domain(r.url),folder:fld,
                    tags:t.tags,category:t.category,dup:null,on:true});
         seen[k]={title:rows[rows.length-1].title,url:r.url};
       }else{
-        rows.push({title:r.title||dup.title,url:r.url,domain:domain(r.url),
+        rows.push({title:r.title||dup.title,url:r.url,domain:domain(r.url),folder:r.folder||'',
                    tags:[],category:dup.category||'Unsorted',dup:dup,on:false});
       }
     });
@@ -598,7 +623,7 @@
       return '<label class="improw'+(r.dup?' isdup':'')+'">'+
         '<input type="checkbox" data-i="'+i+'"'+(r.on?' checked':'')+(r.dup?' disabled':'')+'>'+
         '<span class="impbody"><span class="imptitle">'+esc(r.title)+'</span>'+
-        '<span class="impdom">'+esc(r.domain)+(r.dup?' &middot; already saved':' &middot; '+esc(r.category))+'</span></span>'+
+        '<span class="impdom">'+esc(r.domain)+(r.folder?' &middot; '+esc(r.folder):'')+(r.dup?' &middot; already saved':' &middot; '+esc(r.category))+'</span></span>'+
         '<span class="imptags">'+chips+'</span></label>';
     }).join('');
   }
@@ -634,7 +659,7 @@
         return;
       }
       var r=picked[i++];
-      var item={id:'b'+Date.now()+'-'+i,title:r.title,url:r.url,domain:r.domain,
+      var item={id:'b'+Date.now()+'-'+i,title:r.title,url:r.url,domain:r.domain,folder:r.folder||'',
         description:'',category:r.category,tags:r.tags.slice(),addedAt:new Date().toISOString(),
         visits:0,notes:'',favorite:false};
       state.items.unshift(item);

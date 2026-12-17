@@ -30,6 +30,7 @@ module.exports = async function handler(req, res) {
       addedAt: body.addedAt || new Date().toISOString(),
       visits: 0,
       notes: clean(body.notes, 2000),
+      folder: clean(body.folder, 120),
     };
     try {
       const out = await gasPost({ action: 'create', bookmark });
