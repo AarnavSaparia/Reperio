@@ -492,6 +492,24 @@
   $('#drawer').addEventListener('click',function(e){if(e.target.id==='drawer')closeDrawer();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer();});
 
+  function pacedSave(batch,btn,done){
+    var i=0,fails=0;
+    (function step(){
+      if(i>=batch.length){done('Saved '+batch.length+' to the sheet');return;}
+      if(fails>4){done('Saved here · sheet stopped accepting writes');return;}
+      var it=batch[i++];
+      btn.textContent='Saving '+i+'/'+batch.length;
+      var req=GAS
+        ?{method:'POST',body:JSON.stringify({action:'create',token:CONFIG.token,bookmark:it})}
+        :{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(it)};
+      fetch(apiUrl(),req).then(function(r){return r.json();}).then(function(d){
+        if(d&&d.ok===false&&d.error!=='duplicate')fails++;else fails=0;
+      }).catch(function(){fails++;}).then(function(){
+        setTimeout(step,2400);
+      });
+    })();
+  }
+
   /* ---------------- ai ---------------- */
   function bootAI(){
     if(!window.AI)return;
@@ -677,11 +695,34 @@
       :{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({bookmarks:batch})};
 
     btn.textContent='Saving to sheet…';
-    fetch(url,req).then(function(r){return r.json();}).then(function(d){
+    fetch(url,req).then(function(r){
+      if(r.status===404||r.status===405)throw new Error('no_bulk_route');
+      return r.json();
+    }).then(function(d){
       if(d&&d.ok)done((d.added||batch.length)+' bookmark'+((d.added||batch.length)===1?'':'s')+' added');
       else if(d&&d.error==='unauthorised')done('Added here · this build is read-only');
-      else done('Added here · sheet not updated');
-    }).catch(function(){done('Added here · sheet not updated');});
+      else throw new Error(d&&d.error||'failed');
+    }).catch(function(){
+      pacedSave(batch,btn,done);
+    });
+  }
+
+  function pacedSave(batch,btn,done){
+    var i=0,fails=0;
+    (function step(){
+      if(i>=batch.length){done('Saved '+batch.length+' to the sheet');return;}
+      if(fails>4){done('Saved here · sheet stopped accepting writes');return;}
+      var it=batch[i++];
+      btn.textContent='Saving '+i+'/'+batch.length;
+      var req=GAS
+        ?{method:'POST',body:JSON.stringify({action:'create',token:CONFIG.token,bookmark:it})}
+        :{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(it)};
+      fetch(apiUrl(),req).then(function(r){return r.json();}).then(function(d){
+        if(d&&d.ok===false&&d.error!=='duplicate')fails++;else fails=0;
+      }).catch(function(){fails++;}).then(function(){
+        setTimeout(step,2400);
+      });
+    })();
   }
 
   /* ---------------- ai ---------------- */
