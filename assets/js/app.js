@@ -648,6 +648,198 @@
     var picked=imp.rows.filter(function(r){return r.on&&!r.dup;});
     if(!picked.length)return;
     imp.busy=true;
+    var btn=$('#impGo');
+    btn.textContent='Adding '+picked.length+'…';
+
+    var batch=picked.map(function(r,i){
+      return {id:'b'+Date.now()+'-'+i,title:r.title,url:r.url,domain:r.domain,folder:r.folder||'',
+        description:'',category:r.category,tags:r.tags.slice(),addedAt:new Date().toISOString(),
+        visits:0,notes:'',favorite:false};
+    });
+
+    batch.forEach(function(it){
+      state.items.unshift(it);
+      if(window.AI&&AI.ready())AI.addOne(it);
+    });
+    persist();renderSide();renderChips();render();
+
+    function done(msg){
+      imp.busy=false;
+      var d=$('#importDialog');if(d.close)d.close();else d.removeAttribute('open');
+      toast(msg);
+    }
+
+    if(CONFIG.mode!=='sheet'){done(batch.length+' bookmark'+(batch.length===1?'':'s')+' added');return;}
+
+    var url=GAS?apiUrl():(CONFIG.apiBase||'')+'/api/seed';
+    var req=GAS
+      ?{method:'POST',body:JSON.stringify({action:'seed',token:CONFIG.token,bookmarks:batch})}
+      :{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({bookmarks:batch})};
+
+    btn.textContent='Saving to sheet…';
+    fetch(url,req).then(function(r){return r.json();}).then(function(d){
+      if(d&&d.ok)done((d.added||batch.length)+' bookmark'+((d.added||batch.length)===1?'':'s')+' added');
+      else if(d&&d.error==='unauthorised')done('Added here · this build is read-only');
+      else done('Added here · sheet not updated');
+    }).catch(function(){done('Added here · sheet not updated');});
+  }
+
+  /* ---------------- ai ---------------- */
+  function bootAI(){
+    if(!window.AI)return;
+    AI.onStatus(function(st,pct){
+      var box=$('.search');
+      if(!box)return;
+      box.classList.toggle('ai',st==='ready');
+      box.title=st==='ready'?'Semantic search on':(st==='loading'?'Loading search model… '+(pct||0)+'%':'');
+    });
+    var start=function(){ AI.boot(state.items).then(function(){
+        if(state.q)runSearch(state.q);
+      }).catch(function(){}); };
+    if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:2500});
+    else setTimeout(start,1500);
+  }
+
+
+  /* ---------------- bulk import ---------------- */
+  var imp = {rows:[], busy:false};
+
+  function parseImport(text){
+    var out=[];
+    if(/<a\s/i.test(text) && /<dl/i.test(text)){
+      try{
+        var doc=new DOMParser().parseFromString(text,'text/html');
+        var pending=null;
+        var walk=function(node,folder){
+          var kids=node.children||[];
+          for(var i=0;i<kids.length;i++){
+            var el=kids[i], tag=el.tagName;
+            if(tag==='H3'){
+              pending=(el.textContent||'').replace(/\s+/g,' ').trim();
+            }else if(tag==='DL'){
+              var name=pending||folder; pending=null; walk(el,name);
+            }else if(tag==='A'){
+              var href=el.getAttribute('href')||'';
+              if(/^https?:\/\//i.test(href))out.push({title:(el.textContent||'').trim(),url:href,folder:folder});
+            }else if(el.children&&el.children.length){
+              walk(el,folder);
+            }
+          }
+        };
+        walk(doc.body||doc.documentElement,'');
+      }catch(e){}
+    }
+    if(!out.length){
+      text.split(/\r?\n/).forEach(function(line){
+        line=line.trim(); if(!line)return;
+        var m=line.match(/https?:\/\/[^\s<>"]+/);
+        if(!m)return;
+        var title=line.replace(m[0],'').replace(/^[\s\-–—|]+|[\s\-–—|]+$/g,'').trim();
+        out.push({title:title,url:m[0],folder:''});
+      });
+    }
+    return out;
+  }
+
+  function tagFromText(text,folder){
+    var tk={},words=norm(text).split(' ').filter(function(w){return w.length>2&&!STOP[w];});
+    words.forEach(function(w){tk[w]=1;});
+    var score={},catScore={};
+    state.items.forEach(function(b){
+      var bt=norm(b.title+' '+(b.description||'')).split(' ');
+      var hit=0;
+      for(var i=0;i<bt.length;i++){if(tk[bt[i]])hit++;}
+      if(!hit)return;
+      (b.tags||[]).forEach(function(t){score[t]=(score[t]||0)+hit;});
+      catScore[b.category]=(catScore[b.category]||0)+hit;
+    });
+    var tags=Object.keys(score).sort(function(a,b){return score[b]-score[a];}).slice(0,3);
+    var f=String(folder||'').toLowerCase().replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
+    var generic={'new folder':1,'bookmarks bar':1,'other bookmarks':1,'imported':1,'bookmarks':1,'':1};
+    if(f&&f.length<22&&!generic[f]&&tags.indexOf(f)<0)tags.unshift(f);
+    if(!tags.length){
+      var host=domainOfSafe(urlish(text)).split('.')[0];
+      if(host&&host.length>2&&['www','mail','drive','docs','accounts','support','login'].indexOf(host)<0)tags.push(host);
+    }
+
+    var cat=Object.keys(catScore).sort(function(a,b){return catScore[b]-catScore[a];})[0];
+    if(!cat)cat=guessCategory(domainOfSafe(urlish(text)));
+    if(!cat||cat==='Unsorted')cat=guessCategory(f||domainOfSafe(urlish(text)));
+    return {tags:tags.slice(0,3),category:cat||'Unsorted'};
+  }
+  function urlish(t){var m=String(t).match(/https?:\/\/[^\s]+/);return m?m[0]:'';}
+  function domainOfSafe(u){return u?domain(u):'';}
+  function guessCategory(d){
+    d=(d||'').toLowerCase();
+    if(/(^|\b)(rti|gov|uidai|incometax|passport|aadhaar|pan\b|mca|gst\b|epfo)/.test(d))return 'Government';
+    if(/(mf\b|mutual|sip|folio|kra|kyc|cams|kfintech|nse|bse|demat|broker|fund|bank|groww|zerodha|cibil|cleartax|angel|sbi|hdfc|icici|axis|kotak|paytm|phonepe|invest)/.test(d))return 'Finance';
+    if(/(mozilla|docs|developer|varsity|github|stack|tutorial|learn)/.test(d))return 'Learning';
+    if(/(tool|software|excel|pdf|convert)/.test(d))return 'Tools';
+    return 'Unsorted';
+  }
+
+  function analyseImport(raw){
+    var seen={},rows=[];
+    state.items.forEach(function(b){seen[normUrl(b.url)]=b;});
+    raw.forEach(function(r){
+      var k=normUrl(r.url);
+      var dup=seen[k]||null;
+      if(!dup){
+        var t=tagFromText(r.title+' '+r.url,r.folder);
+        var fld=r.folder||'';
+        if(/^(bookmarks bar|other bookmarks|bookmarks)$/i.test(fld.trim()))fld='';
+        rows.push({title:r.title||domain(r.url),url:r.url,domain:domain(r.url),folder:fld,
+                   tags:t.tags,category:t.category,dup:null,on:true});
+        seen[k]={title:rows[rows.length-1].title,url:r.url};
+      }else{
+        rows.push({title:r.title||dup.title,url:r.url,domain:domain(r.url),folder:r.folder||'',
+                   tags:[],category:dup.category||'Unsorted',dup:dup,on:false});
+      }
+    });
+    return rows;
+  }
+
+  function renderImport(){
+    var box=$('#impList');
+    var fresh=imp.rows.filter(function(r){return !r.dup;});
+    var dups=imp.rows.filter(function(r){return r.dup;});
+    var picked=fresh.filter(function(r){return r.on;}).length;
+    $('#impStats').innerHTML=
+      '<b>'+imp.rows.length+'</b> found &middot; <b>'+fresh.length+'</b> new &middot; '+
+      '<b>'+dups.length+'</b> already saved';
+    $('#impGo').textContent='Add '+picked+' bookmark'+(picked===1?'':'s');
+    $('#impGo').disabled=picked===0;
+    if(!imp.rows.length){box.innerHTML='<div class="impempty">Nothing recognised yet. Pick a file or paste some links.</div>';return;}
+    box.innerHTML=imp.rows.slice(0,400).map(function(r,i){
+      var chips=r.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join('');
+      return '<label class="improw'+(r.dup?' isdup':'')+'">'+
+        '<input type="checkbox" data-i="'+i+'"'+(r.on?' checked':'')+(r.dup?' disabled':'')+'>'+
+        '<span class="impbody"><span class="imptitle">'+esc(r.title)+'</span>'+
+        '<span class="impdom">'+esc(r.domain)+(r.folder?' &middot; '+esc(r.folder):'')+(r.dup?' &middot; already saved':' &middot; '+esc(r.category))+'</span></span>'+
+        '<span class="imptags">'+chips+'</span></label>';
+    }).join('');
+  }
+
+  function openImport(){
+    imp.rows=[];
+    $('#impFile').value='';$('#impText').value='';
+    $('#impStats').textContent='';
+    $('#impList').innerHTML='<div class="impempty">Pick your Chrome bookmarks file, or paste links below.</div>';
+    $('#impGo').textContent='Add 0 bookmarks';$('#impGo').disabled=true;
+    var d=$('#importDialog');
+    if(d.showModal)d.showModal();else d.setAttribute('open','');
+  }
+  function readImport(){
+    var raw=parseImport($('#impText').value||'');
+    imp.rows=analyseImport(raw);
+    renderImport();
+  }
+
+  function commitImport(){
+    if(imp.busy)return;
+    var picked=imp.rows.filter(function(r){return r.on&&!r.dup;});
+    if(!picked.length)return;
+    imp.busy=true;
     $('#impGo').textContent='Adding…';
     var i=0,added=0;
     (function step(){
