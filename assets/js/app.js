@@ -52,17 +52,20 @@
     if(CONFIG.mode==='sheet')return;
     try{localStorage.setItem(LS,JSON.stringify(state.items));}catch(e){}
   }
+  function apiUrl(id){
+    var b=CONFIG.apiBase||'';
+    if(GAS)return b+'?action='+(id?'delete':'list');
+    return b+'/api/bookmarks'+(id?'/'+encodeURIComponent(id):'');
+  }
   function load(){
-    if(CONFIG.mode==='sheet'&&CONFIG.apiBase){
-      var url=GAS?(CONFIG.apiBase+'?action=list'):(CONFIG.apiBase+'/api/bookmarks');
-      return fetch(url,{credentials:GAS?'omit':'include'})
+    if(CONFIG.mode==='sheet'){
+      return fetch(apiUrl(),{credentials:GAS?'omit':'include'})
         .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})
-        .then(function(d){return (d.bookmarks||d||[]).map(normalise);})
-        .catch(function(){ return fetch('assets/data/sample.json').then(function(r){return r.json();}); });
+        .then(function(d){return (d.bookmarks||[]).map(normalise);});
     }
     var l=localItems();
-    if(l)return Promise.resolve(l);
-    return fetch('assets/data/sample.json').then(function(r){return r.json();});
+    if(!l&&window.__SAMPLE)l=window.__SAMPLE;
+    return Promise.resolve(l||[]);
   }
   function normalise(b){
     b.domain=b.domain||domain(b.url);
@@ -319,11 +322,11 @@
     if(window.AI&&AI.ready())AI.addOne(item);
     closeDialog();
     toast('Saving…');
-    if(CONFIG.mode==='sheet'&&CONFIG.apiBase){
+    if(CONFIG.mode==='sheet'){
       var req=GAS
         ? {method:'POST',body:JSON.stringify({action:'create',token:CONFIG.token,bookmark:item})}
         : {method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)};
-      fetch(GAS?CONFIG.apiBase:(CONFIG.apiBase+'/api/bookmarks'),req)
+      fetch(apiUrl(),req)
         .then(function(r){return r.json();})
         .then(function(d){
           if(d&&d.ok===false){
@@ -364,11 +367,11 @@
     if(window.AI)AI.drop(id);
     persist();closeDrawer();renderSide();renderChips();render();
     toast('Deleted');
-    if(CONFIG.mode==='sheet'&&CONFIG.apiBase){
+    if(CONFIG.mode==='sheet'){
       var dreq=GAS
         ? {method:'POST',body:JSON.stringify({action:'delete',token:CONFIG.token,id:id})}
         : {method:'DELETE',credentials:'include'};
-      fetch(GAS?CONFIG.apiBase:(CONFIG.apiBase+'/api/bookmarks/'+encodeURIComponent(id)),dreq)
+      fetch(apiUrl(id),dreq)
         .catch(function(){toast('Deleted here · sheet not updated');});
     }
   }
@@ -625,10 +628,11 @@
       state.items.unshift(item);
       added++;
       if(window.AI&&AI.ready())AI.addOne(item);
-      if(CONFIG.mode==='sheet'&&CONFIG.apiBase&&!GAS){/* node api: batch later */}
-      if(CONFIG.mode==='sheet'&&CONFIG.apiBase&&GAS){
-        fetch(CONFIG.apiBase,{method:'POST',body:JSON.stringify({action:'create',token:CONFIG.token,bookmark:item})})
-          .catch(function(){});
+      if(CONFIG.mode==='sheet'){
+        var ireq=GAS
+          ?{method:'POST',body:JSON.stringify({action:'create',token:CONFIG.token,bookmark:item})}
+          :{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)};
+        fetch(apiUrl(),ireq).catch(function(){});
       }
       $('#impGo').textContent='Adding '+i+'/'+picked.length;
       setTimeout(step,0);
