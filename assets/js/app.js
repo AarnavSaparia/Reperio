@@ -494,19 +494,24 @@
     if(/<a\s/i.test(text) && /<dl/i.test(text)){
       try{
         var doc=new DOMParser().parseFromString(text,'text/html');
-        var links=doc.querySelectorAll('a[href]');
-        for(var i=0;i<links.length;i++){
-          var a=links[i], href=a.getAttribute('href')||'';
-          if(!/^https?:\/\//i.test(href))continue;
-          var folder='';
-          try{
-            var dl=a.closest('dl');
-            var prev=dl&&dl.previousElementSibling;
-            var h3=prev&&prev.querySelector?prev.querySelector('h3'):null;
-            if(h3)folder=h3.textContent.trim();
-          }catch(e){}
-          out.push({title:(a.textContent||'').trim(),url:href,folder:folder});
-        }
+        var pending=null;
+        var walk=function(node,folder){
+          var kids=node.children||[];
+          for(var i=0;i<kids.length;i++){
+            var el=kids[i], tag=el.tagName;
+            if(tag==='H3'){
+              pending=(el.textContent||'').replace(/\s+/g,' ').trim();
+            }else if(tag==='DL'){
+              var name=pending||folder; pending=null; walk(el,name);
+            }else if(tag==='A'){
+              var href=el.getAttribute('href')||'';
+              if(/^https?:\/\//i.test(href))out.push({title:(el.textContent||'').trim(),url:href,folder:folder});
+            }else if(el.children&&el.children.length){
+              walk(el,folder);
+            }
+          }
+        };
+        walk(doc.body||doc.documentElement,'');
       }catch(e){}
     }
     if(!out.length){
@@ -534,25 +539,27 @@
       catScore[b.category]=(catScore[b.category]||0)+hit;
     });
     var tags=Object.keys(score).sort(function(a,b){return score[b]-score[a];}).slice(0,3);
-    if(folder){
-      var f=String(folder).toLowerCase().replace(/[^\w\s]/g,'').trim();
-      if(f&&f.length<22&&tags.indexOf(f)<0)tags.unshift(f);
+    var f=String(folder||'').toLowerCase().replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
+    var generic={'new folder':1,'bookmarks bar':1,'other bookmarks':1,'imported':1,'bookmarks':1,'':1};
+    if(f&&f.length<22&&!generic[f]&&tags.indexOf(f)<0)tags.unshift(f);
+    if(!tags.length){
+      var host=domainOfSafe(urlish(text)).split('.')[0];
+      if(host&&host.length>2&&['www','mail','drive','docs','accounts','support','login'].indexOf(host)<0)tags.push(host);
     }
+
     var cat=Object.keys(catScore).sort(function(a,b){return catScore[b]-catScore[a];})[0];
-    if(!cat){
-      var d=domainOfSafe(urlish(text));
-      cat=guessCategory(d);
-    }
+    if(!cat)cat=guessCategory(domainOfSafe(urlish(text)));
+    if(!cat||cat==='Unsorted')cat=guessCategory(f||domainOfSafe(urlish(text)));
     return {tags:tags.slice(0,3),category:cat||'Unsorted'};
   }
   function urlish(t){var m=String(t).match(/https?:\/\/[^\s]+/);return m?m[0]:'';}
   function domainOfSafe(u){return u?domain(u):'';}
   function guessCategory(d){
     d=(d||'').toLowerCase();
-    if(/(rbi|nse|sebi|incometax|uidai|gov)/.test(d))return 'Government';
-    if(/(bank|groww|zerodha|cibil|cleartax|bankbazaar|angel|sbi|hdfc|icici|axis|kotak|paytm|phonepe)/.test(d))return 'Finance';
-    if(/(mozilla|docs|developer|varsity|github|stackoverflow)/.test(d))return 'Learning';
-    if(/(calculator|tool|app)/.test(d))return 'Tools';
+    if(/(^|\b)(rti|gov|uidai|incometax|passport|aadhaar|pan\b|mca|gst\b|epfo)/.test(d))return 'Government';
+    if(/(mf\b|mutual|sip|folio|kra|kyc|cams|kfintech|nse|bse|demat|broker|fund|bank|groww|zerodha|cibil|cleartax|angel|sbi|hdfc|icici|axis|kotak|paytm|phonepe|invest)/.test(d))return 'Finance';
+    if(/(mozilla|docs|developer|varsity|github|stack|tutorial|learn)/.test(d))return 'Learning';
+    if(/(tool|software|excel|pdf|convert)/.test(d))return 'Tools';
     return 'Unsorted';
   }
 
