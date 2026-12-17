@@ -652,6 +652,7 @@
   }).catch(function(err){
     console.error('Reperio: could not load bookmarks —', err);
     document.body.classList.add('is-empty');
+    renderSide();renderChips();
     $('#list').className='';
     $('#list').innerHTML='<div class="emptywrap">'+
       '<div class="bookanim" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ribbon"></span></div>'+
