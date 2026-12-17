@@ -197,6 +197,7 @@
 
   function render(){
     var list=visible(), host=$('#list');
+    document.body.classList.toggle('is-empty', !state.items.length);
     $('#count').textContent=list.length+(list.length===1?' bookmark':' bookmarks');
     if(!list.length){
       host.className='';
@@ -649,12 +650,12 @@
     renderSide();renderChips();render();
     bootAI();
   }).catch(function(err){
-    var msg=String((err&&err.message)||err||'unknown error');
+    console.error('Reperio: could not load bookmarks —', err);
     $('#list').className='';
     $('#list').innerHTML='<div class="emptywrap">'+
-      '<h3>Could not load bookmarks</h3>'+
-      '<p>The API did not answer. If this is a fresh deployment, check that GAS_URL and REPERIO_TOKEN are set in Vercel, then redeploy.</p>'+
-      '<button class="btn ghost" data-act="reload">Try again</button>'+
-      '<div class="err">'+esc(msg)+'</div></div>';
+      '<div class="bookanim" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ribbon"></span></div>'+
+      '<h3>Couldn&rsquo;t reach your bookmarks</h3>'+
+      '<p>Something on our side didn&rsquo;t answer. Give it a moment and try again.</p>'+
+      '<button class="btn primary" data-act="reload">Try again</button></div>';
   });
 })();
