@@ -200,9 +200,12 @@
     $('#count').textContent=list.length+(list.length===1?' bookmark':' bookmarks');
     if(!list.length){
       host.className='';
-      host.innerHTML='<div class="empty"><h3>'+(state.results?'No matches':'Nothing here yet')+'</h3>'+
-        '<p>'+(state.results?'Try a different word, or a tag like kyc or fd.':'Add your first bookmark to get started.')+'</p>'+
-        '<button class="btn primary" data-act="add">Add bookmark</button></div>';
+      host.innerHTML='<div class="emptywrap">'+
+        (state.results?'':'<div class="bookanim" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ribbon"></span></div>')+
+        '<h3>'+(state.results?'No matches':'Nothing saved yet')+'</h3>'+
+        '<p>'+(state.results?'Try a different word, or a tag like kyc or fd.':'Paste a link, or import the bookmarks you already have. They land in your Google Sheet.')+'</p>'+
+        (state.results?'':'<button class="btn primary" data-act="add">Add your first bookmark</button>')+
+        '</div>';
       return;
     }
     if(state.results){
@@ -421,6 +424,7 @@
     var act=t.dataset.act;
     if(act==='add'){openAdd();}
     if(act==='import'){openImport();}
+    if(act==='reload'){location.reload();}
     if(act==='clearSearch'){var si2=$('#search');si2.value='';si2.dispatchEvent(new Event('input'));si2.focus();}
     if(act==='closeDrawer'){closeDrawer();}
     if(act==='copy'){navigator.clipboard&&navigator.clipboard.writeText($('.ddom').textContent).then(function(){toast('Link copied');});}
@@ -644,7 +648,13 @@
     state.items=items.map(normalise);
     renderSide();renderChips();render();
     bootAI();
-  }).catch(function(){
-    $('#list').innerHTML='<div class="empty"><h3>Could not load bookmarks</h3><p>Check your connection and reload.</p></div>';
+  }).catch(function(err){
+    var msg=String((err&&err.message)||err||'unknown error');
+    $('#list').className='';
+    $('#list').innerHTML='<div class="emptywrap">'+
+      '<h3>Could not load bookmarks</h3>'+
+      '<p>The API did not answer. If this is a fresh deployment, check that GAS_URL and REPERIO_TOKEN are set in Vercel, then redeploy.</p>'+
+      '<button class="btn ghost" data-act="reload">Try again</button>'+
+      '<div class="err">'+esc(msg)+'</div></div>';
   });
 })();
