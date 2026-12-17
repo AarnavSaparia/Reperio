@@ -204,7 +204,7 @@
       host.innerHTML='<div class="emptywrap">'+
         (state.results?'':'<div class="bookanim" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ribbon"></span></div>')+
         '<h3>'+(state.results?'No matches':'Nothing saved yet')+'</h3>'+
-        '<p>'+(state.results?'Try a different word, or a tag like kyc or fd.':'Paste a link, or import the bookmarks you already have. They land in your Google Sheet.')+'</p>'+
+        '<p>'+(state.results?'Try a different word, or a tag like kyc or fd.':'Paste a link, or import the bookmarks you already have.')+'</p>'+
         (state.results?'':'<button class="btn primary" data-act="add">Add your first bookmark</button>')+
         '</div>';
       return;
@@ -651,11 +651,12 @@
     bootAI();
   }).catch(function(err){
     console.error('Reperio: could not load bookmarks —', err);
+    document.body.classList.add('is-empty');
     $('#list').className='';
     $('#list').innerHTML='<div class="emptywrap">'+
       '<div class="bookanim" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="ribbon"></span></div>'+
       '<h3>Couldn&rsquo;t reach your bookmarks</h3>'+
-      '<p>Something on our side didn&rsquo;t answer. Give it a moment and try again.</p>'+
+      '<p>Give it a moment and try again.</p>'+
       '<button class="btn primary" data-act="reload">Try again</button></div>';
   });
 })();
