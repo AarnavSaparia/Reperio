@@ -3,7 +3,7 @@
   'use strict';
   var CONFIG = window.REPERIO_CONFIG || {apiBase:'', mode:'local'};
   var GAS = /script\.google\.com/.test(CONFIG.apiBase || '');
-  var state = {items:[], view:'all', cat:null, folder:null, q:'', results:null};
+  var state = {items:[], view:'all', cat:null, folder:null, bucket:null, q:'', results:null, web:null};
 
   var $ = function(s,r){return (r||document).querySelector(s)};
   var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -29,6 +29,15 @@
       if(normUrl(state.items[i].url)===k)return state.items[i];
     }
     return null;
+  }
+  var ACR={kyc:1,fd:1,sip:1,stp:1,swp:1,pan:1,mf:1,amc:1,rta:1,kra:1,nav:1,emi:1,upi:1,gst:1,nse:1,bse:1,arn:1,euin:1,crm:1,uti:1,amfi:1,sebi:1,cas:1};
+  function normaliseTag(v){
+    var s=String(v||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+    s=s.replace(/\b(for|the|a|an|of|new|my|is|to|and)\b/g,' ').replace(/\s+/g,' ').trim();
+    if(!s)return '';
+    return s.split(' ').slice(0,3).map(function(w){
+      return ACR[w]?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1);
+    }).join(' ');
   }
   function letter(t){var m=(t||'?').match(/[A-Za-z0-9]/);return (m?m[0]:'?').toUpperCase();}
   function hue(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
@@ -176,6 +185,7 @@
     else list=list.sort(function(a,b){return new Date(b.addedAt)-new Date(a.addedAt);});
     if(state.cat)list=list.filter(function(b){return b.category===state.cat;});
     if(state.folder)list=list.filter(function(b){return (b.folder||'')===state.folder;});
+    if(state.bucket)list=list.filter(function(b){var k=bucketOf(b);return k&&k.id===state.bucket;});
     return list;
   }
 
@@ -198,8 +208,10 @@
   }
 
   function render(){
+    renderHero();
     var list=visible(), host=$('#list');
     document.body.classList.toggle('is-empty', !state.items.length);
+    document.body.classList.toggle('is-home', !state.q && state.view==='all' && !state.cat && !state.folder && !state.bucket);
     $('#count').textContent=list.length+(list.length===1?' bookmark':' bookmarks');
     if(!list.length){
       host.className='';
@@ -213,10 +225,11 @@
     }
     if(state.results){
       host.className='rows';
-      host.innerHTML=list.map(function(it){
+      host.innerHTML=intentBar()+list.map(function(it){
         var r=state.results.filter(function(x){return x.it.id===it.id;})[0];
         return rowHTML(r);
-      }).join('');
+      }).join('')+webBlock()+addRow();
+      if(state.q && list.length<3)queueWeb(state.q);
     }else{
       host.className='grid';
       host.innerHTML=list.map(cardHTML).join('');
@@ -232,6 +245,64 @@
         return '<button class="chip'+(state.cat===c?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>';
       }).join('');
   }
+  function intentBar(){
+    var topic=topicIn(state.q||'');
+    if(!topic)return '';
+    var acts={},order=[];
+    state.items.forEach(function(b){
+      if(!new RegExp('\\b'+topic+'\\b','i').test(textOf(b))&&topicIn(textOf(b))!==topic)return;
+      actionsOf(b).forEach(function(a){ if(!acts[a]){acts[a]=0;order.push(a);} acts[a]++; });
+    });
+    if(!order.length)return '';
+    var cur=actionIn(state.q||'');
+    return '<div class="intents">'+
+      order.map(function(a){
+        var lbl=(ACTIONS.filter(function(x){return x.id===a;})[0]||{}).label||a;
+        return '<button class="ichip'+(cur===a?' on':'')+'" data-intent="'+a+'">'+esc(lbl)+
+               '<span class="n">'+acts[a]+'</span></button>';
+      }).join('')+'</div>';
+  }
+  function webBlock(){
+    if(!state.web)return '';
+    if(state.web.error==='not_configured')return '';
+    if(!state.web.results||!state.web.results.length)return '';
+    return '<div class="webhead">From the web</div>'+
+      state.web.results.map(function(r){
+        return '<a class="webrow" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+
+          '<div class="wm"><div class="t">'+esc(r.title)+'</div>'+
+          '<div class="d">'+esc(domainOfSafe(r.url))+' &middot; '+esc(r.snippet||'')+'</div></div>'+
+          '<span class="save" data-act="saveWeb" data-url="'+esc(r.url)+'" data-title="'+esc(r.title)+'">Save</span></a>';
+      }).join('');
+  }
+  function queueWeb(q){
+    if(state.webFor===q)return; state.webFor=q;
+    state.web=null;
+    var base=CONFIG.apiBase||'';
+    fetch(base+'/api/websearch?q='+encodeURIComponent(q))
+      .then(function(r){return r.json();})
+      .then(function(d){ if(state.q!==q)return; state.web=d||{ok:false}; render(); })
+      .catch(function(){});
+  }
+  function addRow(){
+    return '<button class="addrow" data-act="add">'+
+      '<span class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>'+
+      '<span class="addtxt"><b>Add new link</b><i>Paste a URL and Reperio works out what it is</i></span>'+
+      '</button>';
+  }
+  function renderHero(){
+    var host=$('#heroShort'); if(!host)return;
+    var counts={},order=[];
+    state.items.forEach(function(b){
+      var f=(b.folder||'').trim(); if(!f)return;
+      if(!counts[f]){counts[f]=0;order.push(f);} counts[f]++;
+    });
+    order.sort(function(a,b){return counts[b]-counts[a];});
+    var top=order.slice(0,6);
+    var F='<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    host.innerHTML=top.map(function(f){
+      return '<button class="hshort" data-folder="'+esc(f)+'"><span class="c">'+F+'</span><span>'+esc(f)+'</span></button>';
+    }).join('')+(order.length>6?'<button class="hshort" data-act="showAllFolders"><span class="c"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span><span>Show more</span></button>':'');
+  }
   function renderSide(){
     var total=state.items.length;
     var fav=state.items.filter(function(b){return b.favorite;}).length;
@@ -244,12 +315,14 @@
       navItem('fav','Favourites',fav)+
       navItem('untagged','Untagged',untag)+
       navItem('dups','Duplicates',dups)+
-      '</div>'+folderNav()+'<div class="seclabel">Categories</div><div class="nav">'+
-      Object.keys(state.items.reduce(function(a,b){a[b.category]=(a[b.category]||0)+1;return a;},{}))
-        .sort().map(function(c){
-          return '<a class="navitem" href="#" data-cat="'+esc(c)+'">'+esc(c)+
-            '<span class="n">'+state.items.filter(function(b){return b.category===c;}).length+'</span></a>';
-        }).join('')+'</div>';
+      '</div>'+folderNav()+'<div class="seclabel">Buckets</div><div class="nav">'+
+      BUCKETS.map(function(bk){
+        var n=state.items.filter(function(x){var k=bucketOf(x);return k&&k.id===bk.id;}).length;
+        if(!n)return '';
+        return '<a class="navitem'+(state.bucket===bk.id?' on':'')+'" href="#" data-bucket="'+bk.id+'">'+
+          '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h7"/></svg>'+
+          '<span>'+esc(bk.name)+'</span><span class="n">'+n+'</span></a>';
+      }).join('')+'</div>';
   }
   function folderNav(){
     var counts={},order=[];
@@ -325,6 +398,8 @@
         ['Finance','Government','Learning','Tools','Unsorted'].map(function(c){
           return '<button class="pill'+(c===s.category?' on':'')+'" data-pick="cat" data-val="'+c+'">'+c+'</button>';
         }).join('')+'</div>'+
+      '<div class="srow"><span class="slabel">For</span>'+
+        '<input id="addUse" class="taginp" placeholder="e.g. new client kyc" value="'+esc((s.tags||[]).join(', '))+'"></div>'+
       '<div class="srow"><span class="slabel">Tags</span>'+
         s.tags.map(function(t){return '<button class="pill on" data-pick="tag" data-val="'+esc(t)+'">'+esc(t)+'</button>';}).join('')+
         '</div>'+
@@ -410,6 +485,7 @@
 
   /* ---------------- events ---------------- */
   function runSearch(q){
+    state.intentAction=null;
     state.q=q;
     $('.search').classList.toggle('has',!!q);
     document.title=q?('Reperio |  Search: '+q):'Reperio |  All Bookmarks';
@@ -427,11 +503,26 @@
     }
   }
   var si=$('#search');
+  var sh=$('#searchHero');
+  if(sh){
+    sh.addEventListener('input',function(){
+      si.value=sh.value; si.dispatchEvent(new Event('input'));
+    });
+    sh.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();si.focus();}
+    });
+  }
+  document.addEventListener('keydown',function(e){
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault();var t=document.body.classList.contains('is-home')?$('#searchHero'):si;
+      if(t){t.focus();t.select&&t.select();}
+    }
+  });
   si.addEventListener('input',function(){runSearch(si.value);});
   si.addEventListener('keydown',function(e){if(e.key==='Escape'){si.value='';si.dispatchEvent(new Event('input'));}});
 
   document.addEventListener('click',function(e){
-    var t=e.target.closest('[data-id],[data-act],[data-cat],[data-view],[data-pick]');
+    var t=e.target.closest('[data-id],[data-act],[data-cat],[data-view],[data-pick],[data-bucket],[data-folder],[data-intent]');
     if(!t)return;
     if(t.classList.contains('chip')){
       state.cat=t.dataset.cat||null;state.results=null;render();renderChips();renderSide();return;
@@ -439,16 +530,30 @@
     if(t.classList.contains('navitem')&&t.dataset.cat!==undefined){
       state.cat=t.dataset.cat;state.results=null;render();renderChips();renderSide();return;
     }
+    if(t.dataset.intent){
+      var a=t.dataset.intent;
+      state.intentAction=(state.intentAction===a)?null:a;
+      state.results=search(state.q);
+      if(state.intentAction){
+        state.results=state.results.filter(function(r){return actionsOf(r.it).indexOf(state.intentAction)>-1;});
+      }
+      render();return;
+    }
+    if(t.dataset.bucket){
+      state.bucket=(state.bucket===t.dataset.bucket)?null:t.dataset.bucket;
+      state.cat=null;state.folder=null;state.results=null;render();renderSide();return;
+    }
     if(t.dataset.folder!==undefined&&t.classList.contains('navitem')){
       state.folder=(state.folder===t.dataset.folder)?null:t.dataset.folder;
       state.cat=null;state.results=null;render();renderSide();return;
     }
-    if(t.dataset.view){state.view=t.dataset.view;state.cat=null;state.folder=null;state.results=null;render();renderSide();return;}
+    if(t.dataset.view){state.view=t.dataset.view;state.cat=null;state.folder=null;state.bucket=null;state.results=null;render();renderSide();return;}
     if(t.dataset.id){openDetail(t.dataset.id);return;}
     var act=t.dataset.act;
     if(act==='add'){openAdd();}
     if(act==='import'){openImport();}
     if(act==='reload'){location.reload();}
+    if(act==='saveWeb'){openAdd();setTimeout(function(){var u=document.getElementById('addUrl');if(u){u.value=t.dataset.url;u.dispatchEvent(new Event('input'));}},120);return;}
     if(act==='clearSearch'){var si2=$('#search');si2.value='';si2.dispatchEvent(new Event('input'));si2.focus();}
     if(act==='closeDrawer'){closeDrawer();}
     if(act==='copy'){navigator.clipboard&&navigator.clipboard.writeText($('.ddom').textContent).then(function(){toast('Link copied');});}
@@ -526,6 +631,58 @@
     else setTimeout(start,1500);
   }
 
+
+
+  /* ---------------- intent & taxonomy ---------------- */
+  var BUCKETS = [
+    {id:'kyc',      name:'KYC & Onboarding',      re:/(kyc|kra\b|cvl|camskra|ndml|nsekra|karvykra|pan\b|aadhaar|ckyc|re-?kyc)/i},
+    {id:'transact', name:'Transactions',          re:/(star\s*mf|bse|nse\b|nmfii|mfu\b|mf\s*utilit|order|purchase|redeem|switch|\bsip\b|stp\b|swp\b|broker)/i},
+    {id:'portfolio',name:'Portfolio & RTA',       re:/(mfcentral|cams|kfin|karvy|rta\b|folio|nav\b|holding|portfolio|mailback)/i},
+    {id:'comply',   name:'Registration & Compliance', re:/(amfi|arn\b|nism|sebi|euin|empanel|compliance|circular)/i},
+    {id:'statement',name:'Statements & Reports',  re:/(statement|report|status|summary|ledger|reconcil)/i},
+    {id:'software', name:'Software & Portals',    re:/(software|login|portal|funds2000|fundsnet|leadsquared|crm|dashboard)/i},
+    {id:'product',  name:'Other Products',        re:/(\bfd\b|fixed deposit|insurance|star health|gold|goldee|bond|nsc|ppf)/i},
+    {id:'personal', name:'Personal & Government', re:/(court|child|school|gov\b|govt|sunwai|jan\s*sunwai|municipal|tax)/i}
+  ];
+  var ACTIONS = [
+    {id:'status',   label:'Check status',   re:/(status|inquiry|enquiry|track|verify status|check)/i},
+    {id:'apply',    label:'Apply / open',   re:/(apply|open|book|start|register|new\s+\w+|invest|buy)/i},
+    {id:'rates',    label:'Rates',          re:/(rate|interest|yield|return|comparison|compare)/i},
+    {id:'validate', label:'Validate / re-KYC', re:/(validate|verif|re-?kyc|modif|update kyc)/i},
+    {id:'login',    label:'Login',          re:/(login|sign\s*in|log\s*in|user\s*id)/i},
+    {id:'download', label:'Download',       re:/(download|statement|pdf|export)/i}
+  ];
+  function textOf(b){
+    return ((b.title||'')+' '+(b.description||'')+' '+(b.folder||'')+' '+
+            (b.tags||[]).join(' ')+' '+(b.category||'')+' '+(b.domain||'')+' '+(b.url||''));
+  }
+  function bucketOf(b){
+    var t=textOf(b);
+    for(var i=0;i<BUCKETS.length;i++){ if(BUCKETS[i].re.test(t)) return BUCKETS[i]; }
+    return null;
+  }
+  function actionsOf(b){
+    var t=textOf(b), out=[];
+    ACTIONS.forEach(function(a){ if(a.re.test(t)) out.push(a.id); });
+    return out;
+  }
+  function topicIn(q){
+    var t=norm(q);
+    if(/\bkyc\b|re-?kyc|know your customer/.test(t))return 'kyc';
+    if(/\bfd\b|fixed deposit|term deposit/.test(t))return 'fd';
+    if(/\bsip\b|systematic/.test(t))return 'sip';
+    if(/\bpan\b/.test(t))return 'pan';
+    return null;
+  }
+  function actionIn(q){
+    var t=norm(q);
+    if(/status|inquiry|enquiry|track|check/.test(t))return 'status';
+    if(/rate|interest|yield/.test(t))return 'rates';
+    if(/apply|open|book|start|invest|buy/.test(t))return 'apply';
+    if(/validat|verif|re-?kyc/.test(t))return 'validate';
+    if(/login|sign in|log in/.test(t))return 'login';
+    return null;
+  }
 
   /* ---------------- bulk import ---------------- */
   var imp = {rows:[], busy:false};
@@ -741,6 +898,58 @@
     else setTimeout(start,1500);
   }
 
+
+
+  /* ---------------- intent & taxonomy ---------------- */
+  var BUCKETS = [
+    {id:'kyc',      name:'KYC & Onboarding',      re:/(kyc|kra\b|cvl|camskra|ndml|nsekra|karvykra|pan\b|aadhaar|ckyc|re-?kyc)/i},
+    {id:'transact', name:'Transactions',          re:/(star\s*mf|bse|nse\b|nmfii|mfu\b|mf\s*utilit|order|purchase|redeem|switch|\bsip\b|stp\b|swp\b|broker)/i},
+    {id:'portfolio',name:'Portfolio & RTA',       re:/(mfcentral|cams|kfin|karvy|rta\b|folio|nav\b|holding|portfolio|mailback)/i},
+    {id:'comply',   name:'Registration & Compliance', re:/(amfi|arn\b|nism|sebi|euin|empanel|compliance|circular)/i},
+    {id:'statement',name:'Statements & Reports',  re:/(statement|report|status|summary|ledger|reconcil)/i},
+    {id:'software', name:'Software & Portals',    re:/(software|login|portal|funds2000|fundsnet|leadsquared|crm|dashboard)/i},
+    {id:'product',  name:'Other Products',        re:/(\bfd\b|fixed deposit|insurance|star health|gold|goldee|bond|nsc|ppf)/i},
+    {id:'personal', name:'Personal & Government', re:/(court|child|school|gov\b|govt|sunwai|jan\s*sunwai|municipal|tax)/i}
+  ];
+  var ACTIONS = [
+    {id:'status',   label:'Check status',   re:/(status|inquiry|enquiry|track|verify status|check)/i},
+    {id:'apply',    label:'Apply / open',   re:/(apply|open|book|start|register|new\s+\w+|invest|buy)/i},
+    {id:'rates',    label:'Rates',          re:/(rate|interest|yield|return|comparison|compare)/i},
+    {id:'validate', label:'Validate / re-KYC', re:/(validate|verif|re-?kyc|modif|update kyc)/i},
+    {id:'login',    label:'Login',          re:/(login|sign\s*in|log\s*in|user\s*id)/i},
+    {id:'download', label:'Download',       re:/(download|statement|pdf|export)/i}
+  ];
+  function textOf(b){
+    return ((b.title||'')+' '+(b.description||'')+' '+(b.folder||'')+' '+
+            (b.tags||[]).join(' ')+' '+(b.category||'')+' '+(b.domain||'')+' '+(b.url||''));
+  }
+  function bucketOf(b){
+    var t=textOf(b);
+    for(var i=0;i<BUCKETS.length;i++){ if(BUCKETS[i].re.test(t)) return BUCKETS[i]; }
+    return null;
+  }
+  function actionsOf(b){
+    var t=textOf(b), out=[];
+    ACTIONS.forEach(function(a){ if(a.re.test(t)) out.push(a.id); });
+    return out;
+  }
+  function topicIn(q){
+    var t=norm(q);
+    if(/\bkyc\b|re-?kyc|know your customer/.test(t))return 'kyc';
+    if(/\bfd\b|fixed deposit|term deposit/.test(t))return 'fd';
+    if(/\bsip\b|systematic/.test(t))return 'sip';
+    if(/\bpan\b/.test(t))return 'pan';
+    return null;
+  }
+  function actionIn(q){
+    var t=norm(q);
+    if(/status|inquiry|enquiry|track|check/.test(t))return 'status';
+    if(/rate|interest|yield/.test(t))return 'rates';
+    if(/apply|open|book|start|invest|buy/.test(t))return 'apply';
+    if(/validat|verif|re-?kyc/.test(t))return 'validate';
+    if(/login|sign in|log in/.test(t))return 'login';
+    return null;
+  }
 
   /* ---------------- bulk import ---------------- */
   var imp = {rows:[], busy:false};
